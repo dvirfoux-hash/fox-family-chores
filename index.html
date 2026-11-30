@@ -134,27 +134,52 @@ const DEFAULT_CHORES=[
  C('לעזור להאכיל חיית מחמד (אם יש)',8,'🐾',Y),
  C('לסדר את המיטה בעזרת מבוגר',10,'🛏️',Y),
  // נוה ומעיין
- C('לפנות מהשולחן',8,'🍽️',B),
+ C('לפנות מהשולחן',5,'🍽️',B),
  C('לשטוף כוס/צלחת',5,'🥛',B),
- C('לסדר את החדר 5 דקות',10,'🧹',B),
- C('להאכיל חיית מחמד (אם יש)',8,'🐾',B),
- C('לסדר את המיטה',8,'🛏️',B),
- C('לקפל כביסה',20,'👚',B),
- C('להכניס כביסה למכונה',15,'🫧',B),
- C('לפנות מכונת כביסה',15,'🌀',B),
- C('לתלות כביסה',20,'🧷',B),
- C('להכניס מדיח',18,'🍴',B),
- C('להוציא מדיח',18,'✨',B),
- C('לשטוף קופסת אוכל',12,'🍱',B),
- C('לרוקן פח',15,'🗑️',B),
+ C('לסדר את החדר כולל שאיבה',12,'🧹',B),
+ C('לסדר את המיטה',5,'🛏️',B),
+ C('לקפל כביסה',15,'👚',B),
+ C('להכניס כביסה למכונה',10,'🫧',B),
+ C('לפנות מכונת כביסה',10,'🌀',B),
+ C('לתלות כביסה',12,'🧷',B),
+ C('להכניס מדיח',10,'🍴',B),
+ C('להוציא מדיח',10,'✨',B),
+ C('לשטוף קופסת אוכל',5,'🍱',B),
+ C('לרוקן פח',10,'🗑️',B),
  C('להכין שולחן לארוחה',15,'🥄',B),
  C('לנגב את השולחן אחרי ארוחה',10,'🧽',B),
- C('לעזור לנטע במשימה',12,'🤝',B),
- C('לשאוב/לטאטא חדר',30,'🧹',B),
- C('לנקות חדר אמבטיה קטן',35,'🛁',['nave']),
- C('לעזור בקניות (פריקה)',25,'🛒',B),
- C('להכין כריך/חטיף בעצמי',20,'🥪',B),
- C('להחזיר כביסה מקופלת לארונות',15,'🗄️',B)];
+ C('לשמור ולשחק עם נטע חצי שעה',15,'🤝',B),
+ C('לנקות חדר אמבטיה קטן',30,'🛁',['nave']),
+ C('לעזור בקניות (פריקה)',20,'🛒',B),
+ C('להכין כריך/חטיף בעצמי',15,'🥪',B),
+ C('להכניס כביסה מקופלת למקום לפי הסדר ולסדר את הארון',20,'🗄️',B)];
+// משימות שנוספו בעדכון 30.11.2026 (מזהה קבוע כדי שלא ישוכפלו בין מכשירים)
+const MIG1_ADD=[
+ {id:'m1-garden',name:'לסדר את הגינה',points:30,icon:'🌳',allowedKids:B},
+ {id:'m1-sofa',name:'לשאוב אבק מהספות',points:10,icon:'🛋️',allowedKids:B},
+ {id:'m1-pantry',name:'לסדר מזווה',points:15,icon:'🥫',allowedKids:B},
+ {id:'m1-special',name:'משימה מיוחדת של ההורים',points:20,icon:'🌟',allowedKids:ALL},
+ {id:'m1-bathneta',name:'לקלח את נטע',points:25,icon:'🚿',allowedKids:['maayan']}];
+MIG1_ADD.forEach(x=>DEFAULT_CHORES.push({...x,allowedKids:[...x.allowedKids]}));
+// עדכון משימות 30.11.2026 – לפי שם (כולל שמות דומים)
+const MIG1=[
+ {n:['לפנות מהשולחן'],p:5},
+ {n:['להאכיל חיית מחמד (אם יש)','להאכיל חיית מחמד'],del:1},
+ {n:['לסדר את המיטה'],p:5},
+ {n:['לסדר את החדר 5 דקות'],to:'לסדר את החדר כולל שאיבה',p:12},
+ {n:['לשטוף קופסת אוכל','לשתטף קופסת אוכל'],p:5},
+ {n:['לעזור לנטע במשימה'],to:'לשמור ולשחק עם נטע חצי שעה',p:15},
+ {n:['להכניס כביסה למכונה'],p:10},
+ {n:['לפנות מכונת כביסה','לפנות כביסה מהמכונה'],p:10},
+ {n:['לרוקן פח'],p:10},
+ {n:['להחזיר כביסה מקופלת לארונות','להכניס כביסה מקופלת לארונות'],to:'להכניס כביסה מקופלת למקום לפי הסדר ולסדר את הארון',p:20},
+ {n:['להכניס מדיח'],p:10},{n:['להוציא מדיח'],p:10},
+ {n:['לקפל כביסה'],p:15},{n:['לתלות כביסה'],p:12},
+ {n:['להכין כריך/חטיף בעצמי','להכין כריך או חטיף'],p:15},
+ {n:['לעזור בקניות (פריקה)','לעזור בקניות פריקה'],p:20},
+ {n:['לשאוב/לטאטא חדר','לשאוב ולטאטא את החדר'],del:1},
+ {n:['לנקות חדר אמבטיה קטן','לנקות חדר אמבטיה'],p:30}];
+const MIG1_U=Date.UTC(2026,10,30,13,45);
 
 let kids=load('kids',null)||DEFAULT_KIDS;
 let chores=load('chores',null)||DEFAULT_CHORES;
@@ -246,6 +271,18 @@ function firstJoin(remote){ // מכשיר שמתחבר בפעם הראשונה: 
   Object.keys(rc).forEach(id=>{const r=rc[id];if(!r.del&&r.u===0&&!mine.has(r.d.name)&&!db.chores[id])db.chores[id]={...r,del:1,u:1}});
  }
 }
+const normN=x=>String(x||'').replace(/[\s\/().,\-–"'׳]/g,'');
+function applyMig1(){ // משנה את רשימת המשימות פעם אחת; נקודות שכבר נצברו לא משתנות
+ const now=Date.now();
+ Object.keys(db.chores).forEach(id=>{const r=db.chores[id];if(r.del)return;const nm=normN(r.d.name);
+  const rule=MIG1.find(x=>x.n.some(n=>normN(n)===nm));if(!rule)return;
+  if(rule.del){db.chores[id]={...r,del:1,u:Math.max(now,r.u+1)};return}
+  const d={...r.d,name:rule.to||r.d.name,points:rule.p};
+  if(J(d)!==J(r.d))db.chores[id]={...r,d,u:Math.max(now,r.u+1)}});
+ const names=new Set(Object.values(db.chores).filter(r=>!r.del).map(r=>normN(r.d.name)));
+ MIG1_ADD.forEach((x,i)=>{if(!db.chores[x.id]&&!names.has(normN(x.name)))db.chores[x.id]={d:{...x,allowedKids:[...x.allowedKids]},o:MIG1_U+i,u:MIG1_U}});
+ dirty.add('meta');
+}
 let syncing=false,again=false,syncTimer=null,tick=0,verifyTimer=null;
 function syncSoon(ms){clearTimeout(syncTimer);syncTimer=setTimeout(()=>doSync(false),ms==null?300:ms)}
 async function doSync(full){
@@ -254,9 +291,10 @@ async function doSync(full){
  try{
   const cur='c-'+today().slice(0,7);
   const meta=await rGet('meta')||{app:'foxChores',v:1,kids:{},chores:{},settings:{},months:[]};
-  if(!load('joined',false)){firstJoin(meta);save('joined',true);dirty.add('meta');changed=true}
+  if(!load('joined',false)){applyMig1();firstJoin(meta);save('joined',true);dirty.add('meta');changed=true}
   // ילדים, משימות והגדרות
   ['kids','chores','settings'].forEach(k=>{if(mergeInto(db[k],meta[k]||{}))changed=true});
+  if(!(db.settings.mig1&&db.settings.mig1.d===true)){applyMig1();db.settings.mig1={d:true,u:Date.now()};dirty.add('meta');changed=true}
   if(changed)fromDb(); // מיד, כדי שלחיצה בזמן הסנכרון לא תדרוס שינויים שהגיעו
   const months=new Set([cur,...dirty].filter(n=>n!=='meta'));
   if(full)[...(meta.months||[]),...localMonths()].forEach(m=>months.add('c-'+m));
@@ -298,7 +336,7 @@ setInterval(()=>{if(document.hidden)return;tick++;doSync(tick%12===0)},SYNC_POLL
 
 const app=document.getElementById('app'),hdr=document.getElementById('hdrBtns');
 let view={n:'home'};
-let parentTab='today';
+let parentTab='today',histMonth=today().slice(0,7);
 const kidById=id=>kids.find(k=>k.id===id);
 const choreById=id=>chores.find(c=>c.id===id);
 const pts=(kid,f)=>completions.filter(c=>c.kidId===kid&&c.status==='done'&&(!f||f(c))).reduce((s,c)=>s+c.points,0);
@@ -330,7 +368,7 @@ function kidScreen(id){
   ${s==='done'?`<div class="doneTag"><b>✔</b> ${little?'כל הכבוד!':'בוצע היום!'}</div>`:s==='pending'?`<div class="pendTag">⏳ ${little?'אבא/אמא יבדקו':'מחכה לאישור'}</div>`:''}${s?`<button class="undo" onclick="undoComplete('${id}','${c.id}')">↩️ אופס, בטעות – בטל</button>`:`<button class="go" onclick="complete('${id}','${c.id}')">✔ בוצע!</button>`}</div>`};
  app.innerHTML=`<div class="${little?'little':''}">
  <div class="hello"><span class="av">${k.avatar}</span><h2>${little?'היי':'שלום'} ${esc(k.name)}!</h2><div class="starBadge" aria-label="${pts(id)} כוכבים">⭐ ${pts(id)}</div></div>
- ${little?'':`<div class="mini"><span>☀️ היום: ${pts(id,c=>c.date===t)}</span>${pend?`<span>⏳ מחכה: ${pend}</span>`:''}</div>`}
+ ${little?'':`<div class="mini"><span>☀️ היום: ${pts(id,c=>c.date===t&&!c.adj)}</span>${pend?`<span>⏳ מחכה: ${pend}</span>`:''}</div>`}
  <h3 class="secTitle">${little?'מה עושים? 🌟':'המשימות שלי ✨'}</h3>
  <div class="chores">${mine.map(card).join('')||'<p class="allDone">אין משימות כרגע 😊</p>'}</div>
  ${mine.length&&doneCount===mine.length?`<div class="allDone">🏆 עשית הכל! כל הכבוד!</div>`:''}</div>`;
@@ -384,7 +422,7 @@ function parent(){
  const pc=document.getElementById('pc'),t=today();
  if(parentTab==='today'){
   const pend=completions.filter(c=>c.status==='pending');
-  pc.innerHTML=`<div class="stats" style="margin-bottom:16px">${kids.map(k=>`<div class="stat" style="--c:${k.color}">${k.avatar} ${esc(k.name)}<b>${pts(k.id)}</b><span class="muted">היום: ${pts(k.id,c=>c.date===t)}</span></div>`).join('')}</div>
+  pc.innerHTML=`<div class="stats" style="margin-bottom:16px">${kids.map(k=>`<div class="stat" style="--c:${k.color}">${k.avatar} ${esc(k.name)}<b>${pts(k.id)}</b><span class="muted">היום: ${pts(k.id,c=>c.date===t&&!c.adj)}</span></div>`).join('')}</div>
   <p class="muted" id="syncLine" style="margin:0 0 12px">${syncLineHTML()}</p>
   <div class="panel"><label class="chk"><input type="checkbox" ${settings.requireApproval?'checked':''} onchange="settings.requireApproval=this.checked;persist();parent()"> דורש אישור הורה</label>
   <span class="muted">${settings.requireApproval?'נקודות יינתנו רק אחרי אישור':'נקודות ניתנות מיד (אפשר לבטל כאן)'}</span></div>
@@ -413,25 +451,49 @@ function parent(){
 }
 function hDate(s){const[y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);const days=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];return `יום ${days[dt.getDay()]} ${d}.${m}.${y}`}
 function dAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+const HM=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const mName=m=>{const[y,mm]=m.split('-').map(Number);return HM[mm-1]+' '+y};
+const sgn=n=>n>0?'+'+n:String(n);
 function historyHTML(){
- if(!completions.length)return '<div class="panel"><p class="muted">אין היסטוריה</p></div>';
- const wk=dAgo(6),done=completions.filter(c=>c.status==='done');
+ const wk=dAgo(6),done=completions.filter(c=>c.status==='done'&&!c.adj);
  let h=`<div class="panel"><h3 style="margin-top:0">📊 סיכום כללי</h3>`+kids.map(k=>`<div class="row"><span class="grow">${k.avatar} <b>${esc(k.name)}</b></span><span>סה״כ: <span class="pts">${pts(k.id)}</span></span><span style="margin-inline-start:12px">השבוע: <span class="pts">${pts(k.id,c=>c.date>=wk)}</span></span></div>`).join('')+
- `<div class="row"><span class="grow"><b>משימות שבוצעו (סה״כ)</b></span><b>${done.length}</b></div><div class="row"><span class="grow"><b>נקודות השבוע (7 ימים)</b></span><span class="pts">${done.filter(c=>c.date>=wk).reduce((s,c)=>s+c.points,0)}</span></div></div>`;
- const dates=[...new Set(completions.map(c=>c.date))].sort().reverse().slice(0,60);
- dates.forEach(dt=>{const day=completions.filter(c=>c.date===dt).sort((a,b)=>a.timestamp-b.timestamp);
-  const tot=day.filter(c=>c.status==='done').reduce((s,c)=>s+c.points,0);
-  h+=`<div class="panel"><h3 style="margin-top:0">📅 ${hDate(dt)}${dt===today()?' (היום)':''}</h3>`;
-  kids.forEach(k=>{const kc=day.filter(c=>c.kidId===k.id);if(!kc.length)return;h+=`<div style="margin:8px 0 4px;font-weight:bold">${k.avatar} ${esc(k.name)} – <span class="pts">${kc.filter(c=>c.status==='done').reduce((s,c)=>s+c.points,0)}</span> נק׳</div>`+kc.map(row).join('')});
-  const other=day.filter(c=>!kidById(c.kidId));if(other.length)h+=other.map(row).join('');
-  h+=`<div class="row" style="border-top:2px solid #eee;margin-top:6px"><span class="grow"><b>סה״כ ליום</b> (${day.filter(c=>c.status==='done').length} משימות)</span><span class="pts">${tot}</span></div></div>`});
+ `<div class="row"><span class="grow"><b>משימות שבוצעו (סה״כ)</b></span><b>${done.length}</b></div><div class="row"><span class="grow"><b>נקודות השבוע (7 ימים)</b></span><span class="pts">${completions.filter(c=>c.status==='done'&&c.date>=wk).reduce((s,c)=>s+c.points,0)}</span></div></div>`;
+ const pm=(()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')})();
+ const months=[...new Set([today().slice(0,7),pm,...completions.map(c=>c.date.slice(0,7))])].sort().reverse();
+ if(!months.includes(histMonth))histMonth=months[0];
+ h+=`<div class="panel"><div class="row"><b>📅 חודש:</b><select onchange="histMonth=this.value;parent()" style="font-size:1.15rem;padding:10px;border-radius:12px">${months.map(m=>`<option value="${m}" ${m===histMonth?'selected':''}>${mName(m)}</option>`).join('')}</select></div></div>`;
+ const mc=completions.filter(c=>c.date.slice(0,7)===histMonth).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.timestamp-b.timestamp);
+ kids.forEach(k=>{const kc=mc.filter(c=>c.kidId===k.id),tot=kc.filter(c=>c.status==='done').reduce((s,c)=>s+c.points,0);
+  h+=`<div class="panel"><h3 style="margin-top:0">${k.avatar} ${esc(k.name)} – ${mName(histMonth)}: <span class="pts">${tot}</span> נק׳</h3>
+  ${kc.map(hRow).join('')||'<p class="muted">אין משימות בחודש הזה</p>'}
+  <div class="row" style="border-top:2px solid #eee;margin-top:6px"><span class="grow"><b>סה״כ לחודש</b> (${kc.filter(c=>c.status==='done'&&!c.adj).length} משימות)</span><span class="pts">${tot}</span></div>
+  <div class="row"><b>✏️ שינוי נקודות:</b><input type="number" min="1" step="1" inputmode="numeric" id="adjN-${k.id}" placeholder="כמה" style="width:100px"><input type="text" class="grow" id="adjT-${k.id}" placeholder="הערה (לא חובה)">
+  <button class="ok" onclick="addAdj('${k.id}',1)">➕ הוסף</button><button class="danger" onclick="addAdj('${k.id}',-1)">➖ הורד</button></div></div>`});
+ const other=mc.filter(c=>!kidById(c.kidId));if(other.length)h+=`<div class="panel">${other.map(row).join('')}</div>`;
  return h}
-function row(c){const k=kidById(c.kidId)||{name:'?',avatar:''};const lbl={done:'אושר',pending:'ממתין',rejected:'נדחה'}[c.status];
+function dShort(s){const[y,m,d]=s.split('-').map(Number);return d+'.'+m}
+function hRow(c){
+ if(c.adj)return `<div class="row"><span class="grow">${dShort(c.date)} – ✏️ ${c.points>0?'תוספת':'הורדה'} ידנית${c.choreName?' – '+esc(c.choreName):''} <span class="pts">${sgn(c.points)}</span></span><button class="danger" onclick="delAdj('${c.id}')">🗑 בטל</button></div>`;
+ const lbl={done:'אושר',pending:'ממתין',rejected:'נדחה'}[c.status];
+ return `<div class="row"><span class="grow">${dShort(c.date)} – ${esc(c.choreName||(choreById(c.choreId)||{}).name||'')} <span class="pts">${c.points}</span></span><span class="badge b-${c.status}">${lbl}</span>
+ ${c.status!=='done'?`<button class="ok" onclick="setSt('${c.id}','done')">✔ אשר</button>`:''}${c.status!=='rejected'?`<button class="danger" onclick="setSt('${c.id}','rejected')">✖ דחה</button>`:''}</div>`}
+function lastDay(m){const[y,mm]=m.split('-').map(Number);return m+'-'+String(new Date(y,mm,0).getDate()).padStart(2,'0')}
+function addAdj(kidId,sign){
+ const n=parseInt(document.getElementById('adjN-'+kidId).value,10),note=document.getElementById('adjT-'+kidId).value.trim();
+ if(!(n>0))return alert('כתבו מספר נקודות');
+ const m=histMonth,date=m===today().slice(0,7)?today():lastDay(m);
+ completions.push({id:uid(),kidId,choreId:null,choreName:note,adj:true,date,status:'done',points:sign*n,timestamp:Date.now()});
+ persist();toast(`${esc(kidById(kidId).name)} ${sign>0?'+':'-'}${n} ✔`);parent();
+}
+function delAdj(id){if(confirm('לבטל את שינוי הנקודות?')){completions=completions.filter(x=>x.id!==id);persist();parent()}}
+function row(c){const k=kidById(c.kidId)||{name:'?',avatar:''};
+ if(c.adj)return `<div class="row"><span class="grow">${k.avatar} <b>${esc(k.name)}</b> – ✏️ ${c.points>0?'תוספת':'הורדה'} ידנית${c.choreName?' – '+esc(c.choreName):''} <span class="pts">${sgn(c.points)}</span></span><button class="danger" onclick="delAdj('${c.id}')">🗑 בטל</button></div>`;
+const lbl={done:'אושר',pending:'ממתין',rejected:'נדחה'}[c.status];
  return `<div class="row"><span class="grow">${k.avatar} <b>${esc(k.name)}</b> – ${esc(c.choreName||(choreById(c.choreId)||{}).name||'')} <span class="pts">${c.points}</span></span><span class="badge b-${c.status}">${lbl}</span>
  ${c.status!=='done'?`<button class="ok" onclick="setSt('${c.id}','done')">✔ אשר</button>`:''}${c.status!=='rejected'?`<button class="danger" onclick="setSt('${c.id}','rejected')">✖ דחה</button>`:''}</div>`}
 function setSt(id,s){const c=completions.find(x=>x.id===id);if(c){c.status=s;persist();parent()}}
 function approveAll(){completions.forEach(c=>{if(c.status==='pending')c.status='done'});persist();parent()}
-function resetDay(){if(confirm('למחוק את כל המשימות של היום? (הנקודות של היום יבוטלו)')){const t=today();completions=completions.filter(c=>c.date!==t);persist();parent()}}
+function resetDay(){if(confirm('למחוק את כל המשימות של היום? (הנקודות של היום יבוטלו)')){const t=today();completions=completions.filter(c=>c.date!==t||c.adj);persist();parent()}}
 function editC(id,f,v){const c=choreById(id);c[f]=v;persist()}
 function toggleKid(id,kid,on){const c=choreById(id);c.allowedKids=on?[...new Set([...c.allowedKids,kid])]:c.allowedKids.filter(x=>x!==kid);persist()}
 function delC(id){if(confirm('למחוק משימה?')){chores=chores.filter(c=>c.id!==id);persist();parent()}}
