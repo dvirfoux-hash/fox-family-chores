@@ -160,10 +160,140 @@ let kids=load('kids',null)||DEFAULT_KIDS;
 let chores=load('chores',null)||DEFAULT_CHORES;
 let completions=load('completions',[]);
 let settings=Object.assign({requireApproval:false,parentPin:'1234'},load('settings',{}));
-const persist=()=>{save('kids',kids);save('chores',chores);save('completions',completions);save('settings',settings)};
-persist();
+const DEFAULT_SETTINGS={requireApproval:false,parentPin:'1234'};
+
+/* ===== סנכרון בענן בין כל המכשירים =====
+   כל מכשיר שומר עותק מלא אצלו (localStorage) ומסנכרן עם הענן.
+   כל רשומה (משימה שבוצעה / משימה / ילד / הגדרה) נשמרת בנפרד עם חותמת זמן,
+   ומיזוג נעשה לפי רשומה (האחרון שעודכן מנצח), מחיקה = סימון "נמחק". */
+const SYNC_BASE='foxfam-839hp60w8jkb6zwzv520kbzhhi';
+const SYNC_GET='https://textdb.online/',SYNC_SET='https://api.textdb.online/update/';
+const SYNC_POLL_MS=5000;
+const J=x=>JSON.stringify(x);
+const monthOf=d=>String(d||'').slice(0,7)||'0000-00';
+let db=load('db',null);
+let syncState={ok:null,last:0,err:''};
+const dirty=new Set(load('dirty',[]));
+const isDefChore=c=>{const d=DEFAULT_CHORES.find(x=>x.name===c.name);return !!d&&d.points===c.points&&d.icon===c.icon&&J([...d.allowedKids].sort())===J([...(c.allowedKids||[])].sort())};
+if(!db){ // מעבר ראשון: לוקחים את כל מה שכבר שמור במכשיר הזה (לא מוחקים כלום)
+ const now=Date.now();db={kids:{},chores:{},comps:{},settings:{}};
+ kids.forEach((k,i)=>{const d=DEFAULT_KIDS.find(x=>x.id===k.id);db.kids[k.id]={d:{...k},o:i,u:d&&J(d)===J(k)?0:now}});
+ chores.forEach((c,i)=>{db.chores[c.id]={d:{...c},o:i,u:isDefChore(c)?0:now}});
+ completions.forEach(c=>{db.comps[c.id]={d:{...c},u:c.timestamp||now}});
+ Object.keys(settings).forEach(k=>{db.settings[k]={d:settings[k],u:J(settings[k])===J(DEFAULT_SETTINGS[k])?0:now}});
+ Object.keys(db.comps).forEach(id=>dirty.add('c-'+monthOf(db.comps[id].d.date)));dirty.add('meta');
+ save('db',db);save('dirty',[...dirty]);
+}
+const live=m=>Object.keys(m).filter(id=>!m[id].del).map(id=>m[id]);
+const byO=(a,b)=>(a.o-b.o)||(a.d.id<b.d.id?-1:1);
+function fromDb(){
+ kids=live(db.kids).sort(byO).map(r=>({...r.d}));
+ chores=live(db.chores).sort(byO).map(r=>({...r.d,allowedKids:[...(r.d.allowedKids||[])]}));
+ completions=live(db.comps).map(r=>({...r.d}));
+ settings=Object.assign({},DEFAULT_SETTINGS);Object.keys(db.settings).forEach(k=>{if(!db.settings[k].del)settings[k]=db.settings[k].d});
+}
+function diffMap(map,arr,shard,now,withOrder){ // מעדכן את db לפי המצב בזיכרון
+ const seen=new Set();
+ arr.forEach((x,i)=>{seen.add(x.id);const r=map[x.id];
+  if(!r||r.del||J(r.d)!==J(x)){map[x.id]={d:JSON.parse(J(x)),u:now,...(withOrder?{o:r&&r.o!=null?r.o:now+i}:{})};dirty.add(shard(x))}});
+ Object.keys(map).forEach(id=>{if(!seen.has(id)&&!map[id].del){map[id]={...map[id],del:1,u:now};dirty.add(shard(map[id].d))}});
+}
+function toDb(){
+ const now=Date.now();
+ diffMap(db.kids,kids,()=>'meta',now,true);
+ diffMap(db.chores,chores,()=>'meta',now,true);
+ diffMap(db.comps,completions,c=>'c-'+monthOf(c.date),now,false);
+ Object.keys(settings).forEach(k=>{const r=db.settings[k];if(!r||J(r.d)!==J(settings[k])){db.settings[k]={d:settings[k],u:now};dirty.add('meta')}});
+}
+const persist=()=>{toDb();save('db',db);save('dirty',[...dirty]);save('kids',kids);save('chores',chores);save('completions',completions);save('settings',settings);syncSoon()};
+fromDb();save('kids',kids);save('chores',chores);save('completions',completions);save('settings',settings);
+
+function shardMap(name){ // מפה של רשומות בכל "מגירה" בענן
+ if(name==='meta')return null;
+ const m=name.slice(2),o={};Object.keys(db.comps).forEach(id=>{if(monthOf(db.comps[id].d.date)===m)o[id]=db.comps[id]});return o;
+}
+const localMonths=()=>[...new Set(Object.values(db.comps).map(r=>monthOf(r.d.date)))];
+async function rGet(name){
+ const r=await fetch(SYNC_GET+SYNC_BASE+'-'+name+'?_='+Date.now(),{cache:'no-store'});
+ if(!r.ok)throw new Error('get '+r.status);
+ const t=(await r.text()).trim();if(!t)return null;
+ let v=null;try{v=JSON.parse(t)}catch(e){}
+ if(v&&v.app==='foxChores')return v;throw new Error('bad data')
+}
+async function rSet(name,obj){
+ const body=new URLSearchParams({key:SYNC_BASE+'-'+name,value:J(obj)});
+ const r=await fetch(SYNC_SET,{method:'POST',body});
+ const j=await r.json().catch(()=>({}));if(!r.ok||j.status!==1)throw new Error('set '+(j.error||r.status));
+}
+function mergeInto(local,remote){ // האחרון שעודכן מנצח, לכל רשומה בנפרד
+ let changed=false;
+ Object.keys(remote||{}).forEach(id=>{const a=local[id],b=remote[id];if(!b||typeof b!=='object')return;
+  if(!a||b.u>a.u||(b.u===a.u&&J(b)>J(a))){local[id]=b;changed=true}});
+ return changed;
+}
+const sameMap=(a,b)=>{const ka=Object.keys(a||{}),kb=Object.keys(b||{});if(ka.length!==kb.length)return false;return ka.every(k=>b[k]&&J(a[k])===J(b[k]))};
+function firstJoin(remote){ // מכשיר שמתחבר בפעם הראשונה: מתאימים משימות לפי שם כדי לא לשכפל
+ const rc=remote.chores||{},byName={};Object.keys(rc).forEach(id=>{if(!rc[id].del)byName[rc[id].d.name]=id});
+ if(!Object.keys(byName).length)return;
+ Object.keys(db.chores).forEach(id=>{const r=db.chores[id];if(r.del||rc[id])return;const rid=byName[r.d.name];
+  if(rid){Object.values(db.comps).forEach(c=>{if(c.d.choreId===id){c.d.choreId=rid;dirty.add('c-'+monthOf(c.d.date))}});
+   if(r.u>0){db.chores[rid]={...rc[rid],d:{...r.d,id:rid},u:Math.max(Date.now(),(rc[rid].u||0)+1)}}
+   delete db.chores[id];}
+  else if(r.u===0)delete db.chores[id]; // משימת ברירת מחדל שלא קיימת אצל השאר – לא מחזירים
+ });
+}
+let syncing=false,again=false,syncTimer=null,tick=0,verifyTimer=null;
+function syncSoon(ms){clearTimeout(syncTimer);syncTimer=setTimeout(()=>doSync(false),ms==null?300:ms)}
+async function doSync(full){
+ if(syncing){again=true;return}
+ syncing=true;let changed=false;
+ try{
+  const cur='c-'+today().slice(0,7);
+  const meta=await rGet('meta')||{app:'foxChores',v:1,kids:{},chores:{},settings:{},months:[]};
+  if(!load('joined',false)){firstJoin(meta);save('joined',true);dirty.add('meta');changed=true}
+  // ילדים, משימות והגדרות
+  ['kids','chores','settings'].forEach(k=>{if(mergeInto(db[k],meta[k]||{}))changed=true});
+  if(changed)fromDb(); // מיד, כדי שלחיצה בזמן הסנכרון לא תדרוס שינויים שהגיעו
+  const months=new Set([cur,...dirty].filter(n=>n!=='meta'));
+  if(full)[...(meta.months||[]),...localMonths()].forEach(m=>months.add('c-'+m));
+  // משימות שבוצעו – לפי חודשים
+  for(const name of months){
+   const rem=await rGet(name),rmap=(rem&&rem.comps)||{};
+   if(mergeInto(db.comps,rmap)){changed=true;fromDb()}
+   const mine=shardMap(name);
+   if(!sameMap(mine,rmap)){await rSet(name,{app:'foxChores',v:1,comps:mine});scheduleVerify()}
+   dirty.delete(name);
+  }
+  const allMonths=[...new Set([...(meta.months||[]),...localMonths()])].sort();
+  if(!sameMap(db.kids,meta.kids)||!sameMap(db.chores,meta.chores)||!sameMap(db.settings,meta.settings)||J(allMonths)!==J([...(meta.months||[])].sort())){
+   await rSet('meta',{app:'foxChores',v:1,kids:db.kids,chores:db.chores,settings:db.settings,months:allMonths});scheduleVerify()}
+  dirty.delete('meta');
+  syncState={ok:true,last:Date.now(),err:''};
+ }catch(e){syncState={ok:false,last:syncState.last,err:String(e&&e.message||e)}}
+ finally{
+  save('db',db);save('dirty',[...dirty]);
+  if(changed){fromDb();save('kids',kids);save('chores',chores);save('completions',completions);save('settings',settings);rerender()}
+  else if(view.n==='parent'&&parentTab==='today')updSyncLine();
+  syncing=false;if(again){again=false;syncSoon(200)}
+ }
+}
+function scheduleVerify(){clearTimeout(verifyTimer);verifyTimer=setTimeout(()=>doSync(true),2500)} // בדיקה חוזרת שהשינוי נשמר (אם שני מכשירים כתבו בדיוק יחד)
+function syncLineHTML(){const s=syncState;return s.ok===null?'☁️ מתחבר לסנכרון…':s.ok?'☁️ מסונכרן בין כל המכשירים':'⚠️ אין חיבור כרגע – הכל נשמר במכשיר ויסונכרן כשיחזור החיבור'}
+function updSyncLine(){const el=document.getElementById('syncLine');if(el)el.textContent=syncLineHTML()}
+let pendingRender=false;
+function rerender(){
+ const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){pendingRender=true;return}
+ pendingRender=false;const y=scrollY;
+ if(view.n==='kid')kidScreen(view.id);else if(view.n==='parent')parent();else home();
+ scrollTo(0,y);
+}
+document.addEventListener('focusout',()=>{if(pendingRender)setTimeout(rerender,50)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)doSync(true)});
+addEventListener('online',()=>doSync(true));
+setInterval(()=>{if(document.hidden)return;tick++;doSync(tick%12===0)},SYNC_POLL_MS);
 
 const app=document.getElementById('app'),hdr=document.getElementById('hdrBtns');
+let view={n:'home'};
 let parentTab='today';
 const kidById=id=>kids.find(k=>k.id===id);
 const choreById=id=>chores.find(c=>c.id===id);
@@ -172,6 +302,7 @@ const pts=(kid,f)=>completions.filter(c=>c.kidId===kid&&c.status==='done'&&(!f||
 const reduceMotion=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function setMode(m,color){document.body.className=m;document.documentElement.style.setProperty('--accent',color);document.documentElement.style.setProperty('--c',color);scrollTo(0,0)}
 function home(){
+ view={n:'home'};
  setMode('homemode','#ea580c');
  hdr.innerHTML='';
  app.innerHTML=`<h2 class="who">מי את/ה? 👋</h2><p class="whoSub">לוחצים על התמונה שלך</p><div class="kids">${kids.map(k=>`
@@ -181,6 +312,7 @@ function home(){
 
 function kidScreen(id){
  const k=kidById(id);if(!k)return home();
+ view={n:'kid',id};
  const little=k.age<6;
  setMode('kidmode',k.color);
  hdr.innerHTML=`<button onclick="home()" aria-label="חזרה לבית">🏠 ${little?'בית':'חזרה'}</button>`;
@@ -240,6 +372,7 @@ function pinKey(k){
 }
 
 function parent(){
+ view={n:'parent'};
  setMode('parentmode','#334155');
  hdr.innerHTML=`<button onclick="home()">🚪 יציאה</button>`;
  const tabs=[['today','📋 היום'],['chores','✏️ משימות'],['history','📅 היסטוריה'],['settings','⚙️ הגדרות']];
@@ -248,6 +381,7 @@ function parent(){
  if(parentTab==='today'){
   const pend=completions.filter(c=>c.status==='pending');
   pc.innerHTML=`<div class="stats" style="margin-bottom:16px">${kids.map(k=>`<div class="stat" style="--c:${k.color}">${k.avatar} ${esc(k.name)}<b>${pts(k.id)}</b><span class="muted">היום: ${pts(k.id,c=>c.date===t)}</span></div>`).join('')}</div>
+  <p class="muted" id="syncLine" style="margin:0 0 12px">${syncLineHTML()}</p>
   <div class="panel"><label class="chk"><input type="checkbox" ${settings.requireApproval?'checked':''} onchange="settings.requireApproval=this.checked;persist();parent()"> דורש אישור הורה</label>
   <span class="muted">${settings.requireApproval?'נקודות יינתנו רק אחרי אישור':'נקודות ניתנות מיד (אפשר לבטל כאן)'}</span></div>
   ${pend.length?`<div class="panel"><h3 style="margin-top:0">ממתינים לאישור (${pend.length})</h3>${pend.map(row).join('')}
@@ -301,10 +435,11 @@ function addC(){chores.push({id:uid(),name:'משימה חדשה',points:10,icon:
 function editK(id,f,v){kidById(id)[f]=v;persist()}
 function setPin(){const v=document.getElementById('np').value.trim();if(!/^\d{4,8}$/.test(v))return alert('קוד של 4–8 ספרות');settings.parentPin=v;persist();toast('הקוד נשמר ✔')}
 function exportJ(){const b=new Blob([JSON.stringify({app:'foxFamilyChores',version:1,exported:new Date().toISOString(),kids,chores,completions,settings},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='fox-chores-backup-'+today()+'.json';a.click()}
-function importJ(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.chores)||!Array.isArray(d.completions))throw 0;if(!confirm('הייבוא יחליף את כל הנתונים בטאבלט הזה. להמשיך?'))return;kids=d.kids||kids;chores=d.chores;completions=d.completions;settings=Object.assign(settings,d.settings||{});persist();toast('יובא בהצלחה ✔');parent()}catch(e){alert('קובץ לא תקין')}};r.readAsText(f)}
+function importJ(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.chores)||!Array.isArray(d.completions))throw 0;if(!confirm('הייבוא יחליף את כל הנתונים בכל המכשירים המחוברים. להמשיך?'))return;kids=d.kids||kids;chores=d.chores;completions=d.completions;settings=Object.assign(settings,d.settings||{});persist();toast('יובא בהצלחה ✔');parent()}catch(e){alert('קובץ לא תקין')}};r.readAsText(f)}
 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 home();
+doSync(true);
 </script>
 </body>
 </html>
